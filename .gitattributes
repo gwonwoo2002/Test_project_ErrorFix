@@ -1,2 +1,43 @@
-# Auto detect text files and perform LF normalization
+# Unity 협업용 .gitattributes
+
+# 텍스트 파일 자동 줄바꿈 정규화
 * text=auto
+
+# Unity 직렬화 파일 - 텍스트로 처리 (충돌 시 병합 가능)
+*.cs        text eol=lf diff=csharp
+*.shader    text eol=lf
+*.md        text eol=lf
+*.json      text eol=lf
+*.xml       text eol=lf
+*.yaml      text eol=lf
+*.yml       text eol=lf
+*.txt       text eol=lf
+*.asmdef    text eol=lf
+
+# Unity 메타 파일 - 반드시 텍스트로 처리
+*.meta      text eol=lf merge=unityyamlmerge
+
+# Unity Scene / Prefab / Asset - YAML 병합 도구 사용
+*.unity     merge=unityyamlmerge eol=lf
+*.prefab    merge=unityyamlmerge eol=lf
+*.asset     merge=unityyamlmerge eol=lf
+*.anim      merge=unityyamlmerge eol=lf
+*.controller merge=unityyamlmerge eol=lf
+*.mat       merge=unityyamlmerge eol=lf
+
+# 바이너리 파일 - 병합 시도하지 않음
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.bmp       binary
+*.tga       binary
+*.psd       binary
+*.mp3       binary
+*.wav       binary
+*.ogg       binary
+*.fbx       binary
+*.dll       binary
+*.so        binary
+*.a         binary
+*.lib       binary

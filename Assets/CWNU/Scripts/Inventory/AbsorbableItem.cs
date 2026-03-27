@@ -2,66 +2,96 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 // ItemPickup과 같은 오브젝트에 부착.
-// 흡입 시 시각 변환 및 Collider 비활성화, 드롭 시 원상 복원을 담당.
+// Targeted  : 흡입 조준 중 → 회색 반투명 처리
+// Absorbed  : 흡입 완료   → Collider 비활성화, 원래 스케일 저장
+// RestoreFromDrop : 드롭 시 원상 복원
 public class AbsorbableItem : MonoBehaviour
 {
     public bool IsAbsorbed { get; private set; }
+    public bool IsTargeted { get; private set; }
+    public Vector3 OriginalScale { get; private set; }
 
     private Renderer[] _renderers;
     private Material[][] _originalMaterials;
 
+    // ── 타겟팅 (조준 중 회색 반투명) ──────────────
+    public void SetTargeted()
+    {
+        if (IsTargeted || IsAbsorbed) return;
+        CacheRenderers();
+        ApplyGhostMaterials(new Color(0.55f, 0.55f, 0.55f, 0.45f));
+        IsTargeted = true;
+    }
+
+    public void ClearTargeted()
+    {
+        if (!IsTargeted) return;
+        RestoreMaterials();
+        IsTargeted = false;
+    }
+
+    // ── 흡입 완료 (시각은 그대로, Collider만 비활성화) ──
     public void SetAbsorbed()
     {
         if (IsAbsorbed) return;
+        if (IsTargeted) ClearTargeted();    // 회색 효과 제거 후 정상 색으로
 
-        // 모든 Renderer 수집 및 원본 Material 저장
-        _renderers = GetComponentsInChildren<Renderer>();
-        _originalMaterials = new Material[_renderers.Length][];
+        OriginalScale = transform.localScale;
 
-        for (int i = 0; i < _renderers.Length; i++)
-        {
-            _originalMaterials[i] = _renderers[i].sharedMaterials;
-
-            // 원본을 복사해 새 인스턴스 생성 후 반투명 회색으로 변경
-            Material[] ghostMats = new Material[_originalMaterials[i].Length];
-            for (int j = 0; j < ghostMats.Length; j++)
-            {
-                ghostMats[j] = new Material(_originalMaterials[i][j]);
-                ApplyGhostMaterial(ghostMats[j]);
-            }
-
-            _renderers[i].materials = ghostMats;
-        }
-
-        // 모든 Collider 비활성화 (재흡입 방지)
         foreach (var col in GetComponentsInChildren<Collider>())
             col.enabled = false;
 
         IsAbsorbed = true;
     }
 
+    // ── 드롭 시 완전 복원 ──────────────────────────
     public void RestoreFromDrop()
     {
-        if (!IsAbsorbed || _renderers == null) return;
+        if (!IsAbsorbed) return;
 
-        // 원본 Material 복원
-        for (int i = 0; i < _renderers.Length; i++)
-        {
-            if (_renderers[i] != null)
-                _renderers[i].sharedMaterials = _originalMaterials[i];
-        }
-
-        // 모든 Collider 재활성화
         foreach (var col in GetComponentsInChildren<Collider>())
             col.enabled = true;
+
+        if (OriginalScale != Vector3.zero)
+            transform.localScale = OriginalScale;
 
         IsAbsorbed = false;
     }
 
-    // URP 기준 반투명 회색 처리
-    private void ApplyGhostMaterial(Material mat)
+    // ── 내부 헬퍼 ─────────────────────────────────
+    private void CacheRenderers()
     {
-        // Surface Type → Transparent
+        _renderers = GetComponentsInChildren<Renderer>();
+        _originalMaterials = new Material[_renderers.Length][];
+        for (int i = 0; i < _renderers.Length; i++)
+            _originalMaterials[i] = _renderers[i].sharedMaterials;
+    }
+
+    private void ApplyGhostMaterials(Color ghostColor)
+    {
+        if (_renderers == null) return;
+        for (int i = 0; i < _renderers.Length; i++)
+        {
+            var ghostMats = new Material[_originalMaterials[i].Length];
+            for (int j = 0; j < ghostMats.Length; j++)
+            {
+                ghostMats[j] = new Material(_originalMaterials[i][j]);
+                ApplyGhost(ghostMats[j], ghostColor);
+            }
+            _renderers[i].materials = ghostMats;
+        }
+    }
+
+    private void RestoreMaterials()
+    {
+        if (_renderers == null) return;
+        for (int i = 0; i < _renderers.Length; i++)
+            if (_renderers[i] != null)
+                _renderers[i].sharedMaterials = _originalMaterials[i];
+    }
+
+    private void ApplyGhost(Material mat, Color color)
+    {
         mat.SetFloat("_Surface", 1f);
         mat.SetFloat("_Blend", 0f);
         mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
@@ -70,11 +100,7 @@ public class AbsorbableItem : MonoBehaviour
         mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         mat.renderQueue = 3000;
 
-        // 색상: 회색 + alpha 0.3
-        Color ghost = new Color(0.5f, 0.5f, 0.5f, 0.3f);
-        if (mat.HasProperty("_BaseColor"))
-            mat.SetColor("_BaseColor", ghost);
-        else if (mat.HasProperty("_Color"))
-            mat.SetColor("_Color", ghost);
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+        else if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
     }
 }

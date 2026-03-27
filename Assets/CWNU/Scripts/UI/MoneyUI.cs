@@ -5,9 +5,23 @@ public class MoneyUI : MonoBehaviour
 {
     [SerializeField] private TextMeshProUGUI moneyText;
 
-    void Update()
+    void Start()
     {
-        if (PlayerStats.Instance == null || moneyText == null) return;
-        moneyText.text = $"${(int)PlayerStats.Instance.currentMoney} / {(int)PlayerStats.Instance.goalMoney}";
+        if (PlayerStats.Instance == null) return;
+
+        PlayerStats.Instance.OnMoneyChanged += UpdateUI;
+        UpdateUI(PlayerStats.Instance.currentMoney, PlayerStats.Instance.goalMoney);
+    }
+
+    void OnDestroy()
+    {
+        if (PlayerStats.Instance != null)
+            PlayerStats.Instance.OnMoneyChanged -= UpdateUI;
+    }
+
+    void UpdateUI(float current, float goal)
+    {
+        if (moneyText != null)
+            moneyText.text = $"${(int)current} / {(int)goal}";
     }
 }

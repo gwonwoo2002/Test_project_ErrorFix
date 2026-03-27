@@ -5,15 +5,13 @@ using UnityEngine.UI;
 // crosshairImage: Crosshair Image 컴포넌트 연결.
 //   - Sprite 지정 시 해당 이미지 사용
 //   - Sprite 미지정 시 흰 점(dot) 텍스처 자동 생성
-// canvas: 부모 Canvas 연결 (좌표 변환용)
 public class CrosshairUI : MonoBehaviour
 {
     [Header("링크")]
-    public Image  crosshairImage;
-    public Canvas canvas;
+    public Image crosshairImage;
 
     [Header("설정")]
-    public float size  = 16f;
+    public float size  = 8f;
     public Color color = Color.white;
 
     private RectTransform rt;
@@ -36,21 +34,6 @@ public class CrosshairUI : MonoBehaviour
         // 시스템 커서 숨김, 화면 안에서만 이동
         Cursor.lockState = CursorLockMode.Confined;
         Cursor.visible   = false;
-    }
-
-    void Update()
-    {
-        if (rt == null || canvas == null) return;
-
-        // 마우스 스크린 좌표 → Canvas 로컬 좌표 변환
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(
-            canvas.GetComponent<RectTransform>(),
-            Input.mousePosition,
-            canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera,
-            out Vector2 localPos
-        );
-
-        rt.anchoredPosition = localPos;
     }
 
     // 원형 점 텍스처 생성 (Anti-aliasing 포함)

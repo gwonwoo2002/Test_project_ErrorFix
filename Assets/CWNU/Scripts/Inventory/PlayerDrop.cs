@@ -1,51 +1,53 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// Player 오브젝트에 부착.
+// 2~4키를 0.7초 홀드하면 해당 인벤토리 슬롯(0~2) 아이템을 바닥에 드롭.
 public class PlayerDrop : MonoBehaviour
 {
-    public Transform cameraTransform;
     public float dropDistance = 1.5f;
 
-    private float[] holdTimes = new float[4];
-    private Key[] keys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4 };
+    // 0번(무기 슬롯)은 드롭 불가. 2키→슬롯1, 3키→슬롯2, 4키→슬롯3
+    private readonly Key[] _keys      = { Key.Digit2, Key.Digit3, Key.Digit4 };
+    private readonly float[] _holdTimes = new float[3];
+
+    private ItemHolder _itemHolder;
+
+    private void Awake()
+    {
+        _itemHolder = GetComponent<ItemHolder>();
+    }
 
     private void Update()
     {
         if (Keyboard.current == null) return;
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 3; i++)
         {
-            // 슬롯 1(index 0)은 SellingMachine 범위 내에서 드롭 억제
-            if (i == 0 && SellingMachine.PlayerInRange)
+            if (Keyboard.current[_keys[i]].isPressed)
             {
-                holdTimes[i] = 0f;
-                continue;
-            }
-
-            if (Keyboard.current[keys[i]].isPressed)
-            {
-                holdTimes[i] += Time.deltaTime;
-                if (holdTimes[i] >= 0.7f)
+                _holdTimes[i] += Time.deltaTime;
+                if (_holdTimes[i] >= 0.7f)
                 {
                     Vector3 dropPos = GetFloorDropPosition();
-                    InventoryManager.Instance.DropItem(i, dropPos);
-                    holdTimes[i] = 0f;
+                    InventoryManager.Instance.DropItem(i + 1, dropPos);
+                    _holdTimes[i] = 0f;
                 }
             }
             else
             {
-                holdTimes[i] = 0f;
+                _holdTimes[i] = 0f;
             }
         }
     }
 
     private Vector3 GetFloorDropPosition()
     {
-        Vector3 forward = cameraTransform.position + cameraTransform.forward * dropDistance;
+        Vector3 dropPoint = transform.position + transform.forward * dropDistance;
 
-        if (Physics.Raycast(forward, Vector3.down, out RaycastHit hit, 10f))
-            return hit.point;
+        if (Physics.Raycast(dropPoint + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 10f))
+            return hit.point + Vector3.up * 0.1f;
 
-        return transform.position + transform.forward * dropDistance;
+        return dropPoint;
     }
 }

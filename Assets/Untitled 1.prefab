@@ -28,11 +28,11 @@ Transform:
   m_GameObject: {fileID: 3257032426614851496}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -2.7755576e-17, w: 1}
-  m_LocalPosition: {x: -0.095, y: 1.426, z: 0.137}
+  m_LocalPosition: {x: -0.095, y: 1.4259999, z: 0.13700008}
   m_LocalScale: {x: 10, y: 2, z: 2}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 3754402771930532262}
+  m_Father: {fileID: 4676865002806293624}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!20 &4435226670806381814
 Camera:
@@ -137,6 +137,56 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!1 &8152400952774980005
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4676865002806293624}
+  - component: {fileID: 8549071877709296511}
+  m_Layer: 0
+  m_Name: CameraHolder
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4676865002806293624
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8152400952774980005}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 372367424150103413}
+  m_Father: {fileID: 3754402771930532262}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8549071877709296511
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8152400952774980005}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b349400f06eb284bbe957957e39b619, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MouseLook
+  playerBody: {fileID: 0}
+  sensitivity: 0.15
+  verticalClamp: 80
+  invertY: 0
+  eyeHeight: 1.6
 --- !u!1001 &3715724850448576077
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -214,11 +264,8 @@ PrefabInstance:
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 115d84ab309de1b4b9f39c900bbb4a8b, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 372367424150103413}
+      addedObject: {fileID: 4676865002806293624}
     m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 115d84ab309de1b4b9f39c900bbb4a8b, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 7406228880906499341}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 115d84ab309de1b4b9f39c900bbb4a8b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4950750668423502015}
@@ -233,21 +280,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 115d84ab309de1b4b9f39c900bbb4a8b, type: 3}
   m_PrefabInstance: {fileID: 3715724850448576077}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &7406228880906499341
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4562570565413049116}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 703f69f1e06f8704cacc977da05653bc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerController
-  moveSpeed: 5
-  mouseSensitivity: 3
-  gravity: 9.81
 --- !u!143 &4950750668423502015
 CharacterController:
   m_ObjectHideFlags: 0

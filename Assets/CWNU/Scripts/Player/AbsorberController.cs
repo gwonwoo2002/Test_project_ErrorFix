@@ -2,23 +2,25 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Player 오브젝트에 부착.
-// 흡입기 장착 중 카메라 Raycast로 아이템을 탐지하고,
-// 마우스 좌클릭 홀드 게이지가 완료되면 아이템을 흡입한다.
+// 흡입기 장착 중 카메라 Raycast로 아이템을 탐지.
+// 탐지된 아이템 → 회색 반투명 (SetTargeted)
+// 좌클릭 홀드 → 원형 게이지 증가 → 완료 시 흡입
 public class AbsorberController : MonoBehaviour
 {
     [Header("References")]
-    public Camera playerCamera;
+    public Camera          playerCamera;
     public EquipmentSystem equipmentSystem;
 
     [Header("Settings")]
     public float absorbRange = 5f;
-    public float absorbTime = 1.5f;
+    public float absorbTime  = 1.5f;
 
     // AbsorberGaugeUI에서 읽는 진행도 (0 ~ 1)
     public float GaugeProgress { get; private set; }
 
-    private float _holdTimer;
+    private float      _holdTimer;
     private ItemPickup _currentTarget;
+    private ItemPickup _highlightedTarget;     // 현재 회색 처리된 타겟
 
     private void Awake()
     {
@@ -28,16 +30,31 @@ public class AbsorberController : MonoBehaviour
 
     private void Update()
     {
-        // 흡입기 미장착 시 즉시 리셋
+        // 흡입기 미장착 시 하이라이트 해제 후 리셋
         if (equipmentSystem == null || !equipmentSystem.IsEquipped)
         {
+            ClearHighlight();
             ResetGauge();
             return;
         }
 
         ItemPickup target = GetTargetInSight();
 
-        // 유효한 타겟이 없거나 바뀐 경우 게이지 리셋
+        // ── 타겟 하이라이트 갱신 ────────────────────
+        if (target != _highlightedTarget)
+        {
+            ClearHighlight();
+
+            if (target != null)
+            {
+                var abs = target.GetComponent<AbsorbableItem>();
+                if (abs == null) abs = target.gameObject.AddComponent<AbsorbableItem>();
+                abs.SetTargeted();
+                _highlightedTarget = target;
+            }
+        }
+
+        // ── 타겟 변경 시 게이지 리셋 ────────────────
         if (target == null || target != _currentTarget)
         {
             ResetGauge();
@@ -46,27 +63,27 @@ public class AbsorberController : MonoBehaviour
 
         if (_currentTarget == null) return;
 
-        // 마우스 좌클릭 홀드 중
+        // ── 좌클릭 홀드 → 게이지 충전 ───────────────
         if (Mouse.current != null && Mouse.current.leftButton.isPressed)
         {
-            _holdTimer += Time.deltaTime;
+            _holdTimer  += Time.deltaTime;
             GaugeProgress = Mathf.Clamp01(_holdTimer / absorbTime);
 
             if (_holdTimer >= absorbTime)
             {
                 AbsorbItem(_currentTarget);
+                ClearHighlight();
                 ResetGauge();
                 _currentTarget = null;
             }
         }
         else
         {
-            // 클릭 해제 시 게이지 리셋
             ResetGauge();
         }
     }
 
-    // 카메라 전방 Raycast로 흡입 가능한 아이템 반환
+    // ── 카메라 전방 Raycast로 흡입 가능 아이템 반환 ──
     private ItemPickup GetTargetInSight()
     {
         if (playerCamera == null) return null;
@@ -77,7 +94,6 @@ public class AbsorberController : MonoBehaviour
         var pickup = hit.collider.GetComponent<ItemPickup>();
         if (pickup == null) return null;
 
-        // 이미 흡입된 아이템은 제외
         var absorbable = hit.collider.GetComponent<AbsorbableItem>();
         if (absorbable != null && absorbable.IsAbsorbed) return null;
 
@@ -86,15 +102,12 @@ public class AbsorberController : MonoBehaviour
 
     private void AbsorbItem(ItemPickup pickup)
     {
-        // AbsorbableItem이 없으면 자동 추가
         var absorbable = pickup.GetComponent<AbsorbableItem>();
         if (absorbable == null)
             absorbable = pickup.gameObject.AddComponent<AbsorbableItem>();
 
-        // 시각 변환 + Collider 비활성화
-        absorbable.SetAbsorbed();
+        absorbable.SetAbsorbed();   // 콜라이더 비활성화, 스케일 저장
 
-        // 인벤토리 등록 실패 시 롤백
         bool success = InventoryManager.Instance.AddItem(pickup.itemData, pickup.gameObject);
         if (!success)
         {
@@ -107,9 +120,17 @@ public class AbsorberController : MonoBehaviour
         }
     }
 
+    private void ClearHighlight()
+    {
+        if (_highlightedTarget == null) return;
+        var abs = _highlightedTarget.GetComponent<AbsorbableItem>();
+        abs?.ClearTargeted();
+        _highlightedTarget = null;
+    }
+
     private void ResetGauge()
     {
-        _holdTimer = 0f;
+        _holdTimer    = 0f;
         GaugeProgress = 0f;
     }
 

@@ -1,70 +1,59 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using TMPro;
 
+// Player 오브젝트에 부착.
+// 화면 중앙 Raycast로 조준한 아이템 이름/가격을 UI에 표시.
+// 픽업은 흡입기(AbsorberController)로만 가능.
 public class PlayerInteraction : MonoBehaviour
 {
     [Header("Interaction Settings")]
-    public float pickupRange = 2f;
+    public float pickupRange = 5f;
     public LayerMask itemLayer;
 
-    [Header("Equipment")]
-    public EquipmentSystem equipmentSystem; // 비워두면 Awake에서 자동 연결
-
     [Header("UI")]
-    public TextMeshProUGUI pressEText; // Inspector에서 연결
+    public TextMeshProUGUI itemInfoText;
 
-    private bool IsAbsorberEquipped => equipmentSystem != null && equipmentSystem.IsEquipped;
+    private Camera _cam;
 
     private void Awake()
     {
-        if (equipmentSystem == null)
-            equipmentSystem = GetComponent<EquipmentSystem>();
+        _cam = Camera.main;
     }
 
     private void Update()
     {
-        ItemPickup nearest = FindNearestItem();
+        ItemPickup target = FindTargetedItem();
 
-        if (pressEText != null)
+        if (itemInfoText != null)
         {
-            pressEText.gameObject.SetActive(nearest != null && !IsAbsorberEquipped);
-            if (nearest != null && nearest.itemData != null)
-                pressEText.text = $"{nearest.itemData.itemName} (${nearest.itemData.price})";
+            itemInfoText.gameObject.SetActive(target != null);
+            if (target != null && target.itemData != null)
+                itemInfoText.text = $"{target.itemData.itemName}  ${target.itemData.price}";
         }
-
-        if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame
-            && nearest != null && !IsAbsorberEquipped)
-            nearest.Pickup();
     }
 
-    private ItemPickup FindNearestItem()
+    private ItemPickup FindTargetedItem()
     {
-        Collider[] hits = Physics.OverlapSphere(transform.position, pickupRange, itemLayer);
+        if (_cam == null) return null;
 
-        float closest = float.MaxValue;
-        ItemPickup target = null;
+        Ray ray = new Ray(_cam.transform.position, _cam.transform.forward);
 
-        foreach (var hit in hits)
-        {
-            float dist = Vector3.Distance(transform.position, hit.transform.position);
-            if (dist < closest)
-            {
-                var pickup = hit.GetComponent<ItemPickup>();
-                if (pickup != null)
-                {
-                    closest = dist;
-                    target = pickup;
-                }
-            }
-        }
+        if (!Physics.Raycast(ray, out RaycastHit hit, pickupRange, itemLayer))
+            return null;
 
-        return target;
+        var pickup = hit.collider.GetComponent<ItemPickup>();
+        if (pickup == null) return null;
+
+        var abs = hit.collider.GetComponent<AbsorbableItem>();
+        if (abs != null && abs.IsAbsorbed) return null;
+
+        return pickup;
     }
 
     private void OnDrawGizmosSelected()
     {
+        if (_cam == null) return;
         Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, pickupRange);
+        Gizmos.DrawRay(_cam.transform.position, _cam.transform.forward * pickupRange);
     }
 }

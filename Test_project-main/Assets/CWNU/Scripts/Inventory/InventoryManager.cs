@@ -9,6 +9,11 @@ public class InventoryManager : MonoBehaviour
     private GameObject[] slotObjects = new GameObject[SlotCount];
 
     public event System.Action OnInventoryChanged;
+    public event System.Action<int> OnItemDropped;
+
+    [Header("아이템 디스플레이")]
+    public Transform[] slotDisplayTransforms = new Transform[SlotCount];
+    public float displayScale = 0.08f;
 
     private void Awake()
     {
@@ -23,7 +28,7 @@ public class InventoryManager : MonoBehaviour
 
     public bool AddItem(ItemData item, GameObject source)
     {
-        for (int i = 0; i < SlotCount; i++)
+        for (int i = 1; i < SlotCount; i++) // 슬롯0은 무기 전용
         {
             if (slots[i] == null)
             {
@@ -53,6 +58,7 @@ public class InventoryManager : MonoBehaviour
         slots[slotIndex] = null;
         slotObjects[slotIndex] = null;
         OnInventoryChanged?.Invoke();
+        OnItemDropped?.Invoke(slotIndex);
         PrintInventory();
     }
 
@@ -82,4 +88,15 @@ public class InventoryManager : MonoBehaviour
     }
 
     public ItemData GetItem(int slotIndex) => slots[slotIndex];
+    public GameObject GetSlotObject(int slotIndex) => slotObjects[slotIndex];
+    public Transform GetSlotDisplayTransform(int slotIndex) =>
+        slotIndex >= 0 && slotIndex < slotDisplayTransforms.Length ? slotDisplayTransforms[slotIndex] : null;
+
+    // WeaponHolder에서 호출 — 슬롯0에 무기 고정 등록
+    public void RegisterWeapon(ItemData item, GameObject displayObject)
+    {
+        slots[0] = item;
+        slotObjects[0] = displayObject;
+        OnInventoryChanged?.Invoke();
+    }
 }

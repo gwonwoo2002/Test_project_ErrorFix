@@ -12,9 +12,9 @@ public class PlayerStats : MonoBehaviour
     [Header("Stamina")]
     public float maxStamina = 100f;
     public float currentStamina;
-    public float staminaDrainRate = 25f;       // 달리기 중 초당 감소량
-    public float staminaRecoveryRate = 15f;    // 회복 시 초당 증가량
-    public float staminaRecoveryDelay = 2f;    // Shift 뗀 후 회복 시작까지 대기 시간
+    public float staminaDrainRate = 25f;
+    public float staminaRecoveryRate = 15f;
+    public float staminaRecoveryDelay = 2f;
 
     [Header("Money")]
     public float goalMoney = 100f;
@@ -50,7 +50,6 @@ public class PlayerStats : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    // FPSMovement에서 매 프레임 호출
     public void UpdateStamina(bool isSprinting)
     {
         if (isSprinting && currentStamina > 0f)
@@ -62,9 +61,7 @@ public class PlayerStats : MonoBehaviour
         {
             staminaRecoveryTimer += Time.deltaTime;
             if (staminaRecoveryTimer >= staminaRecoveryDelay)
-            {
                 currentStamina = Mathf.Min(currentStamina + staminaRecoveryRate * Time.deltaTime, maxStamina);
-            }
         }
     }
 

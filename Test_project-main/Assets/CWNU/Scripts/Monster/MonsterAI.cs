@@ -142,7 +142,7 @@ public class MonsterAI : MonoBehaviour
         }
     }
 
-    // 플레이어 카메라 시야(Viewport) 기준으로 감지
+    // 플레이어 카메라 시야(Viewport) 기준으로 감지 + 장애물 레이캐스트 체크
     bool IsInPlayerView()
     {
         if (player == null || playerCamera == null) return false;
@@ -150,10 +150,24 @@ public class MonsterAI : MonoBehaviour
         float dist = Vector3.Distance(transform.position, player.position);
         if (dist > detectionRange) return false;
 
+        // 카메라 뷰포트 안에 있는지 확인
         Vector3 viewport = playerCamera.WorldToViewportPoint(transform.position);
-        return viewport.z > 0f
+        if (!(viewport.z > 0f
             && viewport.x >= 0f && viewport.x <= 1f
-            && viewport.y >= 0f && viewport.y <= 1f;
+            && viewport.y >= 0f && viewport.y <= 1f))
+            return false;
+
+        // 카메라→몬스터 사이 장애물 체크 (트리거 콜라이더 무시)
+        Vector3 toMonster = transform.position - playerCamera.transform.position;
+        if (Physics.Raycast(playerCamera.transform.position, toMonster.normalized,
+            out RaycastHit hit, toMonster.magnitude, ~0, QueryTriggerInteraction.Ignore))
+        {
+            // 레이가 몬스터 이외의 것에 먼저 맞으면 시야 차단 (벽, 장애물)
+            if (hit.transform != transform && !hit.transform.IsChildOf(transform))
+                return false;
+        }
+
+        return true;
     }
 
     // MonsterAI 충돌 시 호출 (외부에서도 호출 가능)
@@ -171,10 +185,9 @@ public class MonsterAI : MonoBehaviour
         if (other.CompareTag("Player") && currentState == State.Chasing)
         {
             Debug.Log("[MonsterAI] Collision with player!");
-            PlayerStats.Instance?.TakeHit();
-            GetStunned();
+            PlayerStats.Instance?.TakeHit();    // 데미지 먼저
+            GetStunned();                        // 그 다음 경직
 
-            // 플레이어 1초 경직
             PlayerController pc = other.GetComponent<PlayerController>();
             pc?.GetStunned(1f);
         }

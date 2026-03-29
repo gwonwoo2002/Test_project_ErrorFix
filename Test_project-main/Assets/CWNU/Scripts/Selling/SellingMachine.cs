@@ -32,7 +32,7 @@ public class SellingMachine : MonoBehaviour
             return;
         }
 
-        if (Keyboard.current != null && Keyboard.current[Key.Digit1].isPressed)
+        if (Keyboard.current != null && Keyboard.current[Key.R].isPressed)
         {
             holdTimer += Time.deltaTime;
             if (holdTimer >= sellHoldTime)

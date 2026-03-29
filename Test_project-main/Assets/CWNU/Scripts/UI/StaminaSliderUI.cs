@@ -31,9 +31,10 @@ public class StaminaSliderUI : MonoBehaviour
 
         if (staminaFill != null)
         {
-            staminaFill.type       = Image.Type.Filled;
-            staminaFill.fillMethod = Image.FillMethod.Horizontal;
-            staminaFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            staminaFill.type          = Image.Type.Filled;
+            staminaFill.fillMethod    = Image.FillMethod.Radial180;
+            staminaFill.fillOrigin    = 2; // Top
+            staminaFill.fillClockwise = false;
         }
     }
 

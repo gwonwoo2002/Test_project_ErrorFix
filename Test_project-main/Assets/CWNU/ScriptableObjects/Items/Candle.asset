@@ -14,5 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: Candle
   price: 15
-  icon: {fileID: 0}
-  description: 
+  icon: {fileID: 21300000, guid: 9616998c5c331dc4a84abb367a105bcf, type: 3}
+  description: "\uC784\uC2DC \uD14C\uC2A4\uD2B8 \uC124\uC815(Inventory\uC5D0 Image\uBC18\uC601\uC774
+    \uC798 \uB418\uB294\uC9C0?)\n"

@@ -52,7 +52,6 @@ public class InventoryManager : MonoBehaviour
         {
             obj.transform.position = dropPosition;
             obj.SetActive(true);
-
         }
 
         slots[slotIndex] = null;

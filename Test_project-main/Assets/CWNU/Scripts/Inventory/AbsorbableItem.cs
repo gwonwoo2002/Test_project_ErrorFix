@@ -19,7 +19,7 @@ public class AbsorbableItem : MonoBehaviour
     {
         if (IsTargeted || IsAbsorbed) return;
         CacheRenderers();
-        ApplyGhostMaterials(new Color(0.55f, 0.55f, 0.55f, 0.45f));
+        ApplyGhostMaterials(new Color(0.7f, 0.7f, 0.7f, 0.75f));
         IsTargeted = true;
     }
 
@@ -30,11 +30,10 @@ public class AbsorbableItem : MonoBehaviour
         IsTargeted = false;
     }
 
-    // ── 흡입 완료 (시각은 그대로, Collider만 비활성화) ──
+    // ── 흡입 완료 (회색 반투명 유지, Collider만 비활성화) ──
     public void SetAbsorbed()
     {
         if (IsAbsorbed) return;
-        if (IsTargeted) ClearTargeted();    // 회색 효과 제거 후 정상 색으로
 
         OriginalScale = transform.localScale;
 
@@ -92,6 +91,10 @@ public class AbsorbableItem : MonoBehaviour
 
     private void ApplyGhost(Material mat, Color color)
     {
+        // 색상 프로퍼티가 없는 셰이더는 투명 효과 스킵 (완전 투명 방지)
+        bool hasColor = mat.HasProperty("_BaseColor") || mat.HasProperty("_Color");
+        if (!hasColor) return;
+
         mat.SetFloat("_Surface", 1f);
         mat.SetFloat("_Blend", 0f);
         mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
@@ -101,6 +104,6 @@ public class AbsorbableItem : MonoBehaviour
         mat.renderQueue = 3000;
 
         if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
-        else if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+        else mat.SetColor("_Color", color);
     }
 }

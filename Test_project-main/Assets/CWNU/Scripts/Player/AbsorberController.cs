@@ -18,6 +18,12 @@ public class AbsorberController : MonoBehaviour
     // AbsorberGaugeUI에서 읽는 진행도 (0 ~ 1)
     public float GaugeProgress { get; private set; }
 
+    // ScannerCrosshairUI에서 읽는 타겟 감지 여부
+    public bool HasTarget => _currentTarget != null;
+
+    // ScannerItemInfoUI에서 읽는 현재 타겟
+    public ItemPickup CurrentTarget => _currentTarget;
+
     private float      _holdTimer;
     private ItemPickup _currentTarget;
     private ItemPickup _highlightedTarget;     // 현재 회색 처리된 타겟
@@ -91,10 +97,12 @@ public class AbsorberController : MonoBehaviour
         Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
         if (!Physics.Raycast(ray, out RaycastHit hit, absorbRange)) return null;
 
-        var pickup = hit.collider.GetComponent<ItemPickup>();
+        // 자식 Collider 감지 시 부모에서도 ItemPickup 탐색
+        var pickup = hit.collider.GetComponent<ItemPickup>()
+                  ?? hit.collider.GetComponentInParent<ItemPickup>();
         if (pickup == null) return null;
 
-        var absorbable = hit.collider.GetComponent<AbsorbableItem>();
+        var absorbable = pickup.GetComponent<AbsorbableItem>();
         if (absorbable != null && absorbable.IsAbsorbed) return null;
 
         return pickup;
@@ -124,7 +132,9 @@ public class AbsorberController : MonoBehaviour
     {
         if (_highlightedTarget == null) return;
         var abs = _highlightedTarget.GetComponent<AbsorbableItem>();
-        abs?.ClearTargeted();
+        // 흡수 완료된 아이템은 회색 효과 유지 (복원 스킵)
+        if (abs != null && !abs.IsAbsorbed)
+            abs.ClearTargeted();
         _highlightedTarget = null;
     }
 

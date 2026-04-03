@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Item_Chair
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: Chair
-  price: 25
+  price: 10
   icon: {fileID: 0}
   description: 

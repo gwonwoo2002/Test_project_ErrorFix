@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find C:UsersdkffpGitHubTest_project -maxdepth 2 \\\\\\(-name ProjectSettings -o -name *.asset -o -name *.prefab \\\\\\) -type f)",
+      "Bash(find C:UsersdkffpGitHubTest_project -name *.cs -type f)",
+      "Bash(xargs grep:*)"
+    ]
+  }
+}

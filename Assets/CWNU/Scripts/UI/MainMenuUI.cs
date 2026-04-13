@@ -21,13 +21,11 @@ public class MainMenuUI : MonoBehaviour
     public Button quitButton;
     public TextMeshProUGUI versionText;
 
-    [Header("타이틀 설정")]
-    public string gameTitleText = "MAZE SCAVENGER";
-    public string versionString = "v0.1";
+    [Header("버전")]
+    [SerializeField] private string versionString = "v0.1";
 
     void Start()
     {
-        if (titleText   != null) titleText.text   = gameTitleText;
         if (versionText != null) versionText.text = versionString;
 
         startButton?.onClick.AddListener(OnStartClicked);
@@ -43,11 +41,12 @@ public class MainMenuUI : MonoBehaviour
     void OnStartClicked()
     {
         SoundManager.Instance?.PlaySFX(SoundManager.SFXType.UIClick);
+        SoundManager.Instance?.StopBGM();
 
         if (GameManager.Instance == null)
         {
             // GameManager가 씬에 없을 경우 직접 씬 로드 (개발용)
-            UnityEngine.SceneManagement.SceneManager.LoadScene("MainStage");
+            UnityEngine.SceneManagement.SceneManager.LoadScene("SampleScene");
             return;
         }
         GameManager.Instance.StartNewGame();
@@ -56,6 +55,7 @@ public class MainMenuUI : MonoBehaviour
     void OnQuitClicked()
     {
         SoundManager.Instance?.PlaySFX(SoundManager.SFXType.UIClick);
+        SoundManager.Instance?.StopBGM();
         Debug.Log("[MainMenu] 게임 종료");
         Application.Quit();
 #if UNITY_EDITOR

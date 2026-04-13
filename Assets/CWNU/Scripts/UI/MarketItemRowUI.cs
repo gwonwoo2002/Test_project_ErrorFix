@@ -30,7 +30,7 @@ public class MarketItemRowUI : MonoBehaviour
         _onToggle = onToggle;
 
         if (nameText  != null) nameText.text  = item.itemName;
-        if (priceText != null) priceText.text = $"{item.price:N0}";
+        if (priceText != null) priceText.text = $"${item.price:N0}";
 
         SetSelected(false);
 

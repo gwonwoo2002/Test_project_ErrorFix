@@ -15,8 +15,8 @@ public class GameManager : MonoBehaviour
     public GameState CurrentState { get; private set; } = GameState.MainMenu;
 
     [Header("씬 이름 (Build Settings와 일치시키세요)")]
-    public string mainMenuScene    = "MainMenu";
-    public string mainStageScene   = "MainStage";
+    public string mainMenuScene    = "GameStartScene";
+    public string mainStageScene   = "SampleScene";
     public string maze1Scene       = "Maze1";
     public string maze2Scene       = "Maze2";
     public string specialItemScene = "SpecialItemRoom";

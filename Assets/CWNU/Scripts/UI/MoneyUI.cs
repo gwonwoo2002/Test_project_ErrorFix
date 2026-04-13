@@ -13,6 +13,7 @@ public class MoneyUI : MonoBehaviour
     {
         if (InventoryManager.Instance != null)
             InventoryManager.Instance.OnInventoryChanged += Refresh;
+        Refresh();
     }
 
     void OnDisable()
@@ -21,13 +22,22 @@ public class MoneyUI : MonoBehaviour
             InventoryManager.Instance.OnInventoryChanged -= Refresh;
     }
 
-    void Start() => Refresh();
+    void Start()
+    {
+        // OnEnable 시점에 Instance가 없었을 경우 대비해 재구독
+        if (InventoryManager.Instance != null)
+        {
+            InventoryManager.Instance.OnInventoryChanged -= Refresh;
+            InventoryManager.Instance.OnInventoryChanged += Refresh;
+        }
+        Refresh();
+    }
 
     void Refresh()
     {
         if (moneyText == null || InventoryManager.Instance == null) return;
         float value = InventoryManager.Instance.GetTotalInventoryValue();
         float goal = PlayerStats.Instance != null ? PlayerStats.Instance.goalMoney : 0f;
-        moneyText.text = $"소지품 가치\n${(int)value} / ${(int)goal}";
+        moneyText.text = $"Item Value\n${(int)value} / ${(int)goal}";
     }
 }

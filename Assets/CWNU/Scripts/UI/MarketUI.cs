@@ -9,24 +9,17 @@ using TMPro;
 /// ── Canvas 계층 구조 ─────────────────────────────────────────────────
 /// Canvas
 /// └─ MarketPanel
-///    ├─ LeftPanel
-///    │    ├─ UpgradeTabButton   ("업그레이드")
-///    │    ├─ SellTabButton      ("판매")   ← 현재 구현 탭
-///    │    └─ CloseButton        ("< 닫기")
-///    ├─ MainPanel
-///    │    ├─ MoneyText          (우상단 "돈  3,050")
-///    │    ├─ HeaderRow
-///    │    │    ├─ NameHeader    ("이름")
-///    │    │    └─ PriceHeader   ("가격")
-///    │    ├─ ItemListContainer  (VerticalLayoutGroup – 스크롤 가능)
-///    │    │    └─ [ItemRow 프리팹 동적 생성]
-///    │    └─ BottomButtons
-///    │         ├─ SelectAllButton  ("모두 선택")
-///    │         └─ SellButton       ("판매")
-///    └─ SummaryPanel            (우하단)
-///         ├─ TotalLabel         ("합계")
-///         ├─ CountText          ("0 / 3")
-///         └─ TotalPriceText     ("0")
+///    └─ MainPanel
+///         ├─ MoneyText          (우상단 "돈  $3,050")
+///         ├─ HeaderRow
+///         │    ├─ NameHeader    ("이름")
+///         │    └─ PriceHeader   ("가격")
+///         ├─ ItemListContainer  (VerticalLayoutGroup – 스크롤 가능)
+///         │    └─ [ItemRow 프리팹 동적 생성]
+///         └─ BottomButtons
+///              ├─ SelectAllButton  ("모두 선택")
+///              ├─ SellButton       ("판매")
+///              └─ CloseButton      ("닫기")
 ///
 /// ItemRow 프리팹 구성:
 ///   ├─ ToggleBackground  (Image – 선택 시 하이라이트)
@@ -44,9 +37,7 @@ public class MarketUI : MonoBehaviour
     [Header("열릴 때 숨길 HUD")]
     public GameObject inventoryHUD;   // PlayerInventoryHUD 연결
 
-    [Header("좌측 탭 / 닫기")]
-    public Button upgradeTabButton;   // 현재는 비활성(향후 확장)
-    public Button sellTabButton;
+    [Header("닫기")]
     public Button closeButton;
 
     [Header("상단 – 현재 돈")]
@@ -86,9 +77,6 @@ public class MarketUI : MonoBehaviour
         closeButton?.onClick.AddListener(CloseMarket);
         selectAllButton?.onClick.AddListener(OnSelectAllClicked);
         sellButton?.onClick.AddListener(OnSellClicked);
-
-        // 업그레이드 탭은 미구현 – 클릭 시 아무것도 안 함
-        upgradeTabButton?.onClick.AddListener(() => { });
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -184,7 +172,7 @@ public class MarketUI : MonoBehaviour
     void RefreshMoneyText()
     {
         if (moneyText == null || PlayerStats.Instance == null) return;
-        moneyText.text = $"돈   {PlayerStats.Instance.currentMoney:N0}";
+        moneyText.text = $"Money   ${PlayerStats.Instance.currentMoney:N0}";
     }
 
     void RefreshSummary()
@@ -203,7 +191,7 @@ public class MarketUI : MonoBehaviour
         }
 
         if (countText      != null) countText.text      = $"{selectedCount} / {totalCount}";
-        if (totalPriceText != null) totalPriceText.text = $"{totalPrice:N0}";
+        if (totalPriceText != null) totalPriceText.text = $"${totalPrice:N0}";
     }
 }
 

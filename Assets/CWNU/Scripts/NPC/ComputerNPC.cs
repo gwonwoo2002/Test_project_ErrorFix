@@ -61,7 +61,7 @@ public class ComputerNPC : MonoBehaviour
         if (!_playerInRange) return;
 
         // E키 입력 → 시장 토글
-        if (Input.GetKeyDown(interactKey) || (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame))
+        if (Keyboard.current != null ? Keyboard.current.eKey.wasPressedThisFrame : Input.GetKeyDown(interactKey))
         {
             if (MarketUI.Instance == null) return;
 

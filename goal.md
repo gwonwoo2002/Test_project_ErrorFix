@@ -78,8 +78,36 @@ MainMenu
 
 ---
 
+## 6. Scanner Battery UI ✅ 완료
+
+- `ScannerBatteryUI.cs` 생성 — HUD Canvas에 상시 표시, RectTransform 너비 방식으로 비율 반영
+- 배터리 0~20% 빨강 깜빡임 / 20~50% 노랑 / 50%↑ 초록
+- `AbsorberController.AbsorbItem()` — `ScannerBattery.TryDrainForExtraction()` 연결 완료
+  - 추출 시 `item.price * extractionCostRatio` 소모 (기본 5%, 최소 2)
+  - 배터리 부족 시 추출 차단
+
+### Scene 구조
+```
+HUD Canvas
+  └── BatteryBarRoot  (ScannerBatteryUI.cs)
+        ├── BatteryBg   (Image, 진회색)
+        └── BatteryFill (Image, Pivot X=0, 오른쪽→왼쪽으로 감소)
+```
+
+---
+
+## 7. Scanner Battery 교환기 ✅ 완료
+
+- `ScannerBatteryExchanger.cs` 생성 — 임의 GameObject에 Add
+- 범위 진입 → "BatteryExchange / [ 2 / 3 / 4 ] Hold" 텍스트 표시
+- Key 2~4 홀드 0.7초 → 해당 슬롯 아이템을 배터리로 교환 (`ChargeFromValue`)
+- 범위 내 PlayerDrop 비활성화 (드롭 충돌 방지), 범위 이탈 시 복구
+
+---
+
 ## 잔여 작업 체크리스트
 - [x] ItemRow — HighlightBackground Pos Y 수정 (클릭 영역 정상화) ✅
+- [x] Scanner Battery UI — HUD 상시 표시, 추출/손전등 소모 연동 ✅
 - [ ] SpecialItemRoom 씬에 spawnPoints, 아이템 프리팹 실제 연결
 - [ ] Maze1 / Maze2 씬에 `StageManager` 컴포넌트 배치 및 `stageType` 설정
 - [ ] MainStage 씬에 `ComputerNPC` + `MarketUI` Canvas 배치

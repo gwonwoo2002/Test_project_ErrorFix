@@ -28,9 +28,7 @@ public class PlayerInteraction : MonoBehaviour
 
         if (pressEText != null)
         {
-            pressEText.gameObject.SetActive(nearest != null && !IsAbsorberEquipped);
-            if (nearest != null && nearest.itemData != null)
-                pressEText.text = $"{nearest.itemData.itemName} (${nearest.itemData.price})";
+            pressEText.gameObject.SetActive(false);
         }
 
         if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame

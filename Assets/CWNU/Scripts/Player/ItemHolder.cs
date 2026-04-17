@@ -52,6 +52,10 @@ public class ItemHolder : MonoBehaviour
         GameObject obj = InventoryManager.Instance.GetSlotObject(slotIndex);
         if (obj == null) return;
 
+        // 흡수(ghost) 상태 아이템은 손으로 집지 않음
+        var absorbable = obj.GetComponent<AbsorbableItem>();
+        if (absorbable != null && absorbable.IsAbsorbed) return;
+
         _heldSlot   = slotIndex;
         _heldObject = obj;
         obj.transform.SetParent(handTransform);

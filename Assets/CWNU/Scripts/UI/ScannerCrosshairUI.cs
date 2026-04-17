@@ -48,12 +48,13 @@ public class ScannerCrosshairUI : MonoBehaviour
     {
         if (crosshairImage == null) return;
 
-        // 상시 표시 — Scanner 장착 여부와 무관
-        crosshairImage.gameObject.SetActive(true);
+        // Scanner 장착 중일 때만 표시
+        bool equipped  = equipmentSystem != null && equipmentSystem.IsEquipped;
+        crosshairImage.gameObject.SetActive(equipped);
+        if (!equipped) return;
 
         // Scanner 장착 중 + 타겟 감지 시 색상/크기 변경
-        bool equipped  = equipmentSystem != null && equipmentSystem.IsEquipped;
-        bool hasTarget = equipped && absorberController != null && absorberController.HasTarget;
+        bool hasTarget = absorberController != null && absorberController.HasTarget;
 
         crosshairImage.color = hasTarget ? targetedColor : normalColor;
         float size = hasTarget ? targetedSize : normalSize;

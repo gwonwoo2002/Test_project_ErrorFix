@@ -41,6 +41,7 @@ public class AbsorberController : MonoBehaviour
         {
             ClearHighlight();
             ResetGauge();
+            _currentTarget = null;
             return;
         }
 
@@ -110,6 +111,14 @@ public class AbsorberController : MonoBehaviour
 
     private void AbsorbItem(ItemPickup pickup)
     {
+        // 배터리 소모 체크 — 부족하면 추출 불가
+        float price = pickup.itemData != null ? pickup.itemData.price : 0f;
+        if (ScannerBattery.Instance != null && !ScannerBattery.Instance.TryDrainForExtraction(price))
+        {
+            Debug.Log("[Absorber] 배터리 부족 — 추출 불가.");
+            return;
+        }
+
         var absorbable = pickup.GetComponent<AbsorbableItem>();
         if (absorbable == null)
             absorbable = pickup.gameObject.AddComponent<AbsorbableItem>();

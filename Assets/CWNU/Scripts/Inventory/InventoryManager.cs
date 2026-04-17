@@ -68,6 +68,8 @@ public class InventoryManager : MonoBehaviour
         GameObject obj = slotObjects[slotIndex];
         if (obj != null)
         {
+            obj.GetComponent<AbsorbableItem>()?.RestoreFromDrop();
+            obj.transform.SetParent(null);
             obj.transform.position = dropPosition;
             obj.SetActive(true);
         }

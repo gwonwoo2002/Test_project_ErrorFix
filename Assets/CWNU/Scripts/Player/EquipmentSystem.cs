@@ -43,7 +43,10 @@ public class EquipmentSystem : MonoBehaviour
             SetEquipped(true);
             SoundManager.Instance?.PlaySFX(SoundManager.SFXType.ScannerBeep);
         }
-        else if (Keyboard.current.gKey.wasPressedThisFrame)
+        else if (Keyboard.current.gKey.wasPressedThisFrame          ||
+                 Keyboard.current.digit2Key.wasPressedThisFrame      ||
+                 Keyboard.current.digit3Key.wasPressedThisFrame      ||
+                 Keyboard.current.digit4Key.wasPressedThisFrame)
         {
             SetEquipped(false);
         }

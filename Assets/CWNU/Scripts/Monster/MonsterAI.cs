@@ -1,201 +1,600 @@
+/*
+ * ============================================================
+ * MonsterAI.cs — 몬스터 AI 상태 머신
+ * ============================================================
+ * 전체 상태 흐름도:
+ *
+ *   [Respawning] ──(리젠 완료)──────────────────→ [Patrol]
+ *                                                      │
+ *                                           CanSeePlayer() == true
+ *                                                      │
+ *                                                      ↓
+ *                      ┌──────────────────────────  [Stare]
+ *                      │  (Attack 종료 후 복귀)         │
+ *                      │                        stareDuration 완료
+ *                      │                               │
+ *                      │                               ↓
+ *                   [Attack] ←──(플레이어 접촉)──── [Chase]
+ *                                                      │
+ *                                             chaseDuration 만료
+ *                                                      │
+ *                                                      ↓
+ *                                                 [Standby]
+ *                                              ↙           ↘
+ *                               CanSeePlayer()==true    시야 밖 + 시간 만료
+ *                                      ↓                      ↓
+ *                               Chase 재개              Patrol 복귀
+ *
+ * 걷기 → 뛰기 전환:
+ *   aliveTimer > walkDuration 이면 영구적으로 isRunning = true
+ *   isRunning 리셋은 오직 RespawnRoutine() 내부에서만 수행
+ *
+ * aliveTimer 증가 예외:
+ *   Respawning, Attack 상태에서는 aliveTimer 증가하지 않음
+ * ============================================================
+ */
+
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-// NavMeshAgent 필수. 몬스터 오브젝트에 부착.
-// Player Tag: "Player" 설정 필요.
-// Collider IsTrigger 체크 필요 (MonsterAttack.cs와 공유 가능).
 [RequireComponent(typeof(NavMeshAgent))]
 public class MonsterAI : MonoBehaviour
 {
-    public enum State { Idle, Detected, Chasing, Stunned }
+    // ─── 상태 열거형 ────────────────────────────────────────────
+    public enum State { Respawning, Patrol, Stare, Chase, Standby, Attack }
 
-    [Header("Detection")]
-    public float detectionRange = 10f;
-    public float detectionDelay = 2f;   // 시야 진입 후 추격 시작까지 대기 시간
-    public float lostSightTimeout = 2f; // 시야 이탈 후 추격 포기까지 시간
+    // ─── 리젠 설정 ──────────────────────────────────────────────
+    [Header("=== 리젠 설정 ===")]
+    [Tooltip("처치 후 리젠까지 대기 시간 (초)")]
+    public float respawnDelay = 10f;
+    [Tooltip("리젠될 위치 Transform")]
+    public Transform respawnPoint;
 
-    [Header("Stun")]
-    public float stunDuration = 3f;     // 충돌 후 경직 시간
+    // ─── 이동 속도 ──────────────────────────────────────────────
+    [Header("=== 이동 속도 ===")]
+    [Tooltip("걷기 이동 속도")]
+    public float walkSpeed = 2f;
+    [Tooltip("달리기 이동 속도")]
+    public float runSpeed = 5f;
+    [Tooltip("리젠 후 걷는 시간 (초). 이 시간 이후 영구적으로 달리기 전환")]
+    public float walkDuration = 20f;
 
-    [Header("Wander")]
-    public float wanderRadius = 10f;    // 배회 반경
-    public float wanderInterval = 3f;   // 다음 목적지까지 대기 시간
+    // ─── 순찰 설정 ──────────────────────────────────────────────
+    [Header("=== 순찰 설정 ===")]
+    [Tooltip("순찰할 방 목록 (방별 웨이포인트 배열)")]
+    public List<RoomWaypoints> rooms = new List<RoomWaypoints>();
+    [Tooltip("웨이포인트 도착 판정 거리")]
+    public float waypointReachDistance = 0.8f;
 
+    // ─── 감지 설정 ──────────────────────────────────────────────
+    [Header("=== 감지 설정 ===")]
+    [Tooltip("시야각 (도, 좌우 합산)")]
+    public float viewAngle = 90f;
+    [Tooltip("최대 시야 거리")]
+    public float viewRange = 12f;
+    [Tooltip("몬스터 눈 높이 (시야 레이캐스트 시작점)")]
+    public float eyeHeight = 1.6f;
+    [Tooltip("시야를 차단하는 레이어 (벽, 장애물 등)")]
+    public LayerMask obstacleMask;
+    [Tooltip("플레이어 레이어")]
+    public LayerMask playerMask;
+
+    // ─── 행동 타이밍 ────────────────────────────────────────────
+    [Header("=== 행동 타이밍 ===")]
+    [Tooltip("플레이어 발견 후 응시 시간 (초)")]
+    public float stareDuration = 2.5f;
+    [Tooltip("응시 중 플레이어 방향으로 회전하는 속도")]
+    public float stareRotateSpeed = 3f;
+    [Tooltip("추적 제한 시간 (초). 이 시간 동안 못 잡으면 Standby 진입")]
+    public float chaseDuration = 15f;
+    [Tooltip("Standby 상태에서 시야 재확인 대기 시간 (초)")]
+    public float standbyDuration = 4f;
+
+    // ─── 애니메이션 ─────────────────────────────────────────────
+    [Header("=== 애니메이션 ===")]
+    [Tooltip("몬스터 Animator 컴포넌트")]
+    public Animator animator;
+    [Tooltip("공격 애니메이션 Trigger 파라미터 이름")]
+    public string attackTriggerName = "Attack";
+    [Tooltip("걷기 애니메이션 Bool 파라미터 이름")]
+    public string walkBoolName = "IsWalking";
+    [Tooltip("달리기 애니메이션 Bool 파라미터 이름")]
+    public string runBoolName = "IsRunning";
+    [Tooltip("응시 애니메이션 Bool 파라미터 이름")]
+    public string stareBoolName = "IsStaring";
+
+    // ─── 프로퍼티 ───────────────────────────────────────────────
     public State CurrentState => currentState;
 
-    private State currentState = State.Idle;
+    // ─── 내부 변수 ──────────────────────────────────────────────
+    private State currentState;
     private NavMeshAgent agent;
     private Transform player;
-    private Camera playerCamera;
-    private float detectionTimer = 0f;
-    private float stunTimer = 0f;
-    private float wanderTimer = 0f;
-    private float lostSightTimer = 0f;
+
+    private float stateTimer;   // 현재 상태 경과 시간
+    private float aliveTimer;   // 리젠 후 생존 시간 (Respawning·Attack 상태에서는 증가 안 함)
+    private bool isRunning;     // 걷기/뛰기 전환 플래그 (RespawnRoutine에서만 false로 초기화)
+
+    // 순찰 인덱스
+    private int currentRoomIndex = 0;
+    private int currentWaypointIndex = 0;
+
+    // ─── 초기화 ─────────────────────────────────────────────────
+    void Awake()
+    {
+        agent = GetComponent<NavMeshAgent>();
+        if (agent == null)
+            Debug.LogError("[MonsterAI] NavMeshAgent 컴포넌트가 없습니다. 몬스터 오브젝트에 추가해주세요.", this);
+    }
+
+    // MonsterRespawn에 의해 프리팹으로 생성된 경우 딜레이 없이 즉시 순찰 시작
+    public bool skipRespawnDelay = false;
 
     void Start()
     {
-        agent = GetComponent<NavMeshAgent>();
-
         GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
         if (playerObj != null)
-        {
             player = playerObj.transform;
-            Debug.Log("[MonsterAI] Player found: " + playerObj.name);
+        else
+            Debug.LogWarning("[MonsterAI] 'Player' 태그를 가진 오브젝트를 찾을 수 없습니다.");
+
+        if (skipRespawnDelay)
+        {
+            aliveTimer = 0f;
+            isRunning = false;
+            agent.speed = walkSpeed;
+            EnterPatrol();
         }
         else
         {
-            Debug.LogWarning("[MonsterAI] Player not found. Tag 'Player' 확인 필요.");
+            EnterRespawning();
         }
-
-        playerCamera = Camera.main;
-        if (playerCamera != null)
-            Debug.Log("[MonsterAI] Camera found: " + playerCamera.name);
-        else
-            Debug.LogWarning("[MonsterAI] Camera.main not found. Camera Tag 'MainCamera' 확인 필요.");
     }
 
     void Update()
     {
+        // Respawning, Attack 상태에서는 aliveTimer 증가하지 않음
+        if (currentState != State.Respawning && currentState != State.Attack)
+        {
+            aliveTimer += Time.deltaTime;
+
+            // walkDuration 초과 시 영구적으로 뛰기 전환
+            if (!isRunning && aliveTimer > walkDuration)
+            {
+                isRunning = true;
+                // Patrol 중이라면 즉시 속도 반영
+                if (currentState == State.Patrol)
+                    agent.speed = runSpeed;
+            }
+        }
+
         switch (currentState)
         {
-            case State.Idle:     UpdateIdle();     break;
-            case State.Detected: UpdateDetected(); break;
-            case State.Chasing:  UpdateChasing();  break;
-            case State.Stunned:  UpdateStunned();  break;
+            case State.Respawning: /* 코루틴으로 처리 */         break;
+            case State.Patrol:     UpdatePatrol();               break;
+            case State.Stare:      UpdateStare();                break;
+            case State.Chase:      UpdateChase();                break;
+            case State.Standby:    UpdateStandby();              break;
+            case State.Attack:     /* AnimationEvent로 처리 */   break;
         }
     }
 
-    void UpdateIdle()
+    // ============================================================
+    // [Respawning] 리젠 상태
+    // 게임 시작 또는 OnKilled() 호출 시 진입.
+    // respawnDelay 초 대기 후 respawnPoint 위치로 이동해 리젠.
+    // aliveTimer = 0, isRunning = false 초기화 후 Patrol 진입.
+    // ============================================================
+    void EnterRespawning()
     {
-        if (IsInPlayerView())
+        currentState = State.Respawning;
+
+        if (agent != null && agent.isOnNavMesh)
         {
-            currentState = State.Detected;
-            detectionTimer = 0f;
+            agent.isStopped = true;
+            agent.ResetPath();
+        }
+        if (agent != null)
+            agent.enabled = false;
+
+        StopAllCoroutines();
+
+        // gameObject.SetActive(false) 시 이 오브젝트의 코루틴이 모두 중단되므로
+        // 타이머는 항상 활성 상태인 MonsterRespawn에 위임
+        gameObject.SetActive(false);
+
+        if (MonsterRespawn.Instance != null)
+            MonsterRespawn.Instance.ScheduleRespawn(this, respawnDelay);
+        else
+            Debug.LogError("[Monster] MonsterRespawn.Instance 없음 — 리스폰 불가");
+    }
+
+    // MonsterRespawn.ScheduleRespawn()이 딜레이 후 호출
+    public void Respawn()
+    {
+        if (respawnPoint != null)
+            transform.position = respawnPoint.position;
+        else
+            Debug.LogError("[Monster] SpawnPoint 없음");
+
+        gameObject.SetActive(true);
+        StartCoroutine(FinishRespawn());
+    }
+
+    IEnumerator FinishRespawn()
+    {
+        yield return null; // 한 프레임 대기 (NavMesh 등록 완료)
+
+        if (agent != null)
+        {
+            agent.enabled = true;
             agent.isStopped = false;
-            Debug.Log("[MonsterAI] Player detected - 2초 후 추격 시작");
+        }
+
+        aliveTimer = 0f;
+        isRunning = false;
+        currentRoomIndex = 0;
+        currentWaypointIndex = 0;
+        if (agent != null) agent.speed = walkSpeed;
+
+        Debug.Log("[Monster] 리스폰 완료 → " + transform.position);
+        EnterPatrol();
+    }
+
+#if UNITY_EDITOR
+    [ContextMenu("즉시 리스폰 테스트")]
+    void EditorForceRespawn()
+    {
+        if (!Application.isPlaying) return;
+        float saved = respawnDelay;
+        respawnDelay = 0f;
+        EnterRespawning();
+        respawnDelay = saved;
+        Debug.Log("[MonsterAI] 즉시 리스폰 테스트 실행");
+    }
+#endif
+
+    // ============================================================
+    // [Patrol] 순찰 상태
+    // rooms 배열 기반으로 방을 순서대로 순찰.
+    // 현재 방의 웨이포인트를 순서대로 모두 방문 → 다음 방으로 전진.
+    // 한 방에서 무한 루프하지 않음.
+    // CanSeePlayer() == true 이면 Stare 진입.
+    // ============================================================
+    void EnterPatrol()
+    {
+        currentState = State.Patrol;
+        agent.isStopped = false;
+
+        // isRunning 값을 그대로 읽어 속도와 애니메이션 반영
+        agent.speed = isRunning ? runSpeed : walkSpeed;
+        SetAnimMove(!isRunning, isRunning);
+        SetAnimBool(stareBoolName, false);
+
+        MoveToCurrentWaypoint();
+    }
+
+    void UpdatePatrol()
+    {
+        // 플레이어 감지 시 Stare 진입
+        if (CanSeePlayer())
+        {
+            EnterStare();
             return;
         }
 
-        wanderTimer += Time.deltaTime;
-        if (wanderTimer >= wanderInterval || !agent.isOnNavMesh || agent.remainingDistance < 0.5f)
-        {
-            wanderTimer = 0f;
-            SetRandomWanderDestination();
-        }
+        // 웨이포인트 도착 판정
+        if (!agent.pathPending && agent.remainingDistance < waypointReachDistance)
+            AdvanceWaypoint();
     }
 
-    void SetRandomWanderDestination()
+    // 다음 웨이포인트로 인덱스 전진
+    void AdvanceWaypoint()
     {
-        if (!agent.isOnNavMesh) return;
+        if (rooms == null || rooms.Count == 0) return;
 
-        Vector3 randomDir = Random.insideUnitSphere * wanderRadius;
-        randomDir += transform.position;
-
-        NavMeshHit hit;
-        if (NavMesh.SamplePosition(randomDir, out hit, wanderRadius, NavMesh.AllAreas))
+        RoomWaypoints currentRoom = rooms[currentRoomIndex];
+        if (currentRoom == null || currentRoom.waypoints == null || currentRoom.waypoints.Count == 0)
         {
-            agent.isStopped = false;
-            agent.SetDestination(hit.position);
+            AdvanceRoom();
+            return;
         }
-    }
 
-    void UpdateDetected()
-    {
-        detectionTimer += Time.deltaTime;
-        if (detectionTimer >= detectionDelay)
+        currentWaypointIndex++;
+
+        // 현재 방의 모든 웨이포인트 방문 완료 → 다음 방으로
+        if (currentWaypointIndex >= currentRoom.waypoints.Count)
         {
-            currentState = State.Chasing;
-            Debug.Log("[MonsterAI] Chase started!");
-        }
-    }
-
-    void UpdateChasing()
-    {
-        if (player != null && agent.isOnNavMesh)
-            agent.SetDestination(player.position);
-
-        if (IsInPlayerView())
-        {
-            lostSightTimer = 0f;
+            currentWaypointIndex = 0;
+            AdvanceRoom();
         }
         else
         {
-            lostSightTimer += Time.deltaTime;
-            if (lostSightTimer >= lostSightTimeout)
+            MoveToCurrentWaypoint();
+        }
+    }
+
+    // 다음 방으로 순환 이동
+    void AdvanceRoom()
+    {
+        if (rooms == null || rooms.Count == 0) return;
+        currentRoomIndex = (currentRoomIndex + 1) % rooms.Count;
+        currentWaypointIndex = 0;
+        MoveToCurrentWaypoint();
+    }
+
+    // 현재 인덱스의 웨이포인트로 이동 명령
+    void MoveToCurrentWaypoint()
+    {
+        if (rooms == null || rooms.Count == 0) return;
+        if (currentRoomIndex >= rooms.Count) return;
+
+        RoomWaypoints room = rooms[currentRoomIndex];
+        if (room == null || room.waypoints == null || room.waypoints.Count == 0) return;
+        if (currentWaypointIndex >= room.waypoints.Count) return;
+
+        Transform wp = room.waypoints[currentWaypointIndex];
+        if (wp != null)
+            agent.SetDestination(wp.position);
+    }
+
+    // ============================================================
+    // [Stare] 응시 상태
+    // 제자리에서 플레이어 방향으로 Slerp 회전하며 stareDuration 초 대기.
+    // 시간 완료 후 Chase 진입.
+    // Attack 종료 후 OnAttackAnimationEnd()를 통해 이 상태로 복귀.
+    // ============================================================
+    void EnterStare()
+    {
+        currentState = State.Stare;
+        stateTimer = 0f;
+
+        agent.ResetPath();
+        agent.isStopped = true;
+
+        SetAnimMove(false, false);
+        SetAnimBool(stareBoolName, true);
+    }
+
+    void UpdateStare()
+    {
+        stateTimer += Time.deltaTime;
+
+        // 플레이어 방향으로 천천히 회전
+        if (player != null)
+        {
+            Vector3 dir = player.position - transform.position;
+            dir.y = 0f;
+            if (dir != Vector3.zero)
             {
-                lostSightTimer = 0f;
-                wanderTimer = wanderInterval; // 즉시 새 목적지 탐색
-                currentState = State.Idle;
-                Debug.Log("[MonsterAI] Player lost - 배회 재개");
+                Quaternion targetRot = Quaternion.LookRotation(dir);
+                transform.rotation = Quaternion.Slerp(
+                    transform.rotation, targetRot, stareRotateSpeed * Time.deltaTime);
             }
         }
+
+        // 응시 시간 완료 → Chase 진입
+        if (stateTimer >= stareDuration)
+            EnterChase();
     }
 
-    void UpdateStunned()
+    // ============================================================
+    // [Chase] 추적 상태
+    // 항상 runSpeed로 이동. 매 프레임 플레이어 위치 추적.
+    // chaseDuration 만료 시 Standby 진입.
+    // ============================================================
+    void EnterChase()
     {
-        stunTimer += Time.deltaTime;
-        if (stunTimer >= stunDuration)
-        {
-            if (agent.isOnNavMesh) agent.isStopped = false;
-            currentState = State.Idle;
-            Debug.Log("[MonsterAI] Stun ended - AI restarted (Idle)");
-        }
+        currentState = State.Chase;
+        stateTimer = 0f;
+
+        agent.isStopped = false;
+        agent.speed = runSpeed;     // 추적은 항상 달리기
+
+        SetAnimMove(false, true);
+        SetAnimBool(stareBoolName, false);
     }
 
-    // 플레이어 카메라 시야(Viewport) 기준으로 감지 + 장애물 레이캐스트 체크
-    bool IsInPlayerView()
+    void UpdateChase()
     {
-        if (player == null || playerCamera == null) return false;
+        stateTimer += Time.deltaTime;
 
-        float dist = Vector3.Distance(transform.position, player.position);
-        if (dist > detectionRange) return false;
+        if (player != null && agent.isOnNavMesh)
+            agent.SetDestination(player.position);
 
-        // 카메라 뷰포트 안에 있는지 확인
-        Vector3 viewport = playerCamera.WorldToViewportPoint(transform.position);
-        if (!(viewport.z > 0f
-            && viewport.x >= 0f && viewport.x <= 1f
-            && viewport.y >= 0f && viewport.y <= 1f))
-            return false;
-
-        // 카메라→몬스터 사이 장애물 체크 (트리거 콜라이더 무시)
-        Vector3 toMonster = transform.position - playerCamera.transform.position;
-        if (Physics.Raycast(playerCamera.transform.position, toMonster.normalized,
-            out RaycastHit hit, toMonster.magnitude, ~0, QueryTriggerInteraction.Ignore))
-        {
-            // 레이가 몬스터 이외의 것에 먼저 맞으면 시야 차단 (벽, 장애물)
-            if (hit.transform != transform && !hit.transform.IsChildOf(transform))
-                return false;
-        }
-
-        return true;
+        // 추적 시간 만료 → Standby 진입
+        if (stateTimer >= chaseDuration)
+            EnterStandby();
     }
 
-    // MonsterAI 충돌 시 호출 (외부에서도 호출 가능)
-    public void GetStunned()
+    // ============================================================
+    // [Standby] 대기 상태
+    // 제자리에 멈추고 standbyDuration 동안 매 프레임 시야 재확인.
+    //   - 시야 안 → Chase 재개
+    //   - 시야 밖 + 시간 만료 → Patrol 복귀 (isRunning 그대로 유지)
+    // ============================================================
+    void EnterStandby()
     {
-        if (currentState == State.Stunned) return;
-        currentState = State.Stunned;
-        stunTimer = 0f;
+        currentState = State.Standby;
+        stateTimer = 0f;
+
+        agent.ResetPath();
         agent.isStopped = true;
-        Debug.Log("[MonsterAI] Monster stunned for 3s");
+
+        SetAnimMove(false, false);
+        SetAnimBool(stareBoolName, false);
+    }
+
+    void UpdateStandby()
+    {
+        stateTimer += Time.deltaTime;
+
+        // 시야 안이면 즉시 Chase 재개
+        if (CanSeePlayer())
+        {
+            EnterChase();
+            return;
+        }
+
+        // 시야 밖 + 시간 만료 → Patrol 복귀 (isRunning 유지)
+        if (stateTimer >= standbyDuration)
+            EnterPatrol();
+    }
+
+    // ============================================================
+    // [Attack] 공격 상태
+    // Chase 중 OnTriggerEnter에서 플레이어 접촉 시 진입.
+    // 중복 진입 방지: 이미 Attack 상태이면 무시.
+    // 공격 애니메이션 재생 후 AnimationEvent가 OnAttackAnimationEnd() 호출.
+    // OnAttackAnimationEnd() → EnterStare() → EnterChase() 흐름.
+    // ============================================================
+    void EnterAttack()
+    {
+        agent.ResetPath();
+        agent.isStopped = true;
+        currentState = State.Attack;
+
+        SetAnimMove(false, false);
+        SetAnimBool(stareBoolName, false);
+        TriggerAnim(attackTriggerName);
+
+        // 플레이어 데미지 및 경직 처리
+        PlayerStats.Instance?.TakeHit();
+        player?.GetComponent<PlayerController>()?.GetStunned(1f);
     }
 
     void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Player") && currentState == State.Chasing)
-        {
-            Debug.Log("[MonsterAI] Collision with player!");
-            PlayerStats.Instance?.TakeHit();    // 데미지 먼저
-            GetStunned();                        // 그 다음 경직
-
-            PlayerController pc = other.GetComponent<PlayerController>();
-            pc?.GetStunned(1f);
-        }
+        // Attack 상태 중복 진입 방지, Chase 상태일 때만 공격 진입
+        if (currentState == State.Attack) return;
+        if (currentState == State.Chase && other.CompareTag("Player"))
+            EnterAttack();
     }
 
+    // ============================================================
+    // 외부 호출 공개 메서드
+    // ============================================================
+
+    // 몬스터 처치 시 외부(MonsterRespawn 등)에서 호출 → Respawning 재시작
+    public void OnKilled()
+    {
+        if (agent == null)
+            agent = GetComponent<NavMeshAgent>();
+
+        StopAllCoroutines();
+        EnterRespawning();
+    }
+
+    // 공격 애니메이션 클립 마지막 프레임 AnimationEvent에서 호출
+    // Inspector의 Animation 탭에서 공격 클립 마지막 프레임에 이 메서드를 등록할 것
+    public void OnAttackAnimationEnd()
+    {
+        EnterStare();
+    }
+
+    // ============================================================
+    // CanSeePlayer() — 시야 감지 로직 (5단계 체크)
+    // 1. player == null → false
+    // 2. 눈 위치에서 플레이어까지 거리 > viewRange → false
+    // 3. 시야각 초과 → false
+    // 4. 장애물 레이캐스트에 막히면 → false
+    // 5. 모두 통과 → true
+    // ============================================================
+    bool CanSeePlayer()
+    {
+        if (player == null) return false;
+
+        Vector3 eyePos  = transform.position + Vector3.up * eyeHeight;
+        Vector3 toPlayer = player.position - eyePos;
+        float dist = toPlayer.magnitude;
+
+        // 거리 체크
+        if (dist > viewRange) return false;
+
+        // 시야각 체크
+        if (Vector3.Angle(transform.forward, toPlayer) > viewAngle * 0.5f) return false;
+
+        // 장애물 레이캐스트 체크
+        if (Physics.Raycast(eyePos, toPlayer.normalized, dist, obstacleMask)) return false;
+
+        return true;
+    }
+
+    // ============================================================
+    // 애니메이션 헬퍼 메서드
+    // animator가 null이거나 파라미터 이름이 비어있으면 에러 없이 무시
+    // ============================================================
+
+    // IsWalking, IsRunning Bool을 동시에 설정
+    void SetAnimMove(bool walking, bool running)
+    {
+        if (animator == null) return;
+        if (!string.IsNullOrEmpty(walkBoolName)) animator.SetBool(walkBoolName, walking);
+        if (!string.IsNullOrEmpty(runBoolName))  animator.SetBool(runBoolName,  running);
+    }
+
+    // 단일 Bool 파라미터 설정
+    void SetAnimBool(string param, bool value)
+    {
+        if (animator == null || string.IsNullOrEmpty(param)) return;
+        animator.SetBool(param, value);
+    }
+
+    // Trigger 파라미터 발동
+    void TriggerAnim(string param)
+    {
+        if (animator == null || string.IsNullOrEmpty(param)) return;
+        animator.SetTrigger(param);
+    }
+
+    // ============================================================
+    // 에디터 기즈모 — 씬 뷰 시각화
+    // ============================================================
+#if UNITY_EDITOR
     void OnDrawGizmosSelected()
     {
+        Vector3 eyePos = transform.position + Vector3.up * eyeHeight;
+
+        // 시야 범위: 노란색 WireSphere + 시야각 경계선
         Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, detectionRange);
+        Gizmos.DrawWireSphere(eyePos, viewRange);
+
+        float halfAngle = viewAngle * 0.5f;
+        Vector3 leftDir  = Quaternion.Euler(0, -halfAngle, 0) * transform.forward;
+        Vector3 rightDir = Quaternion.Euler(0,  halfAngle, 0) * transform.forward;
+        Gizmos.DrawRay(eyePos, leftDir  * viewRange);
+        Gizmos.DrawRay(eyePos, rightDir * viewRange);
+
+        // 현재 목표 웨이포인트: 초록색 선
+        if (rooms != null && rooms.Count > 0
+            && currentRoomIndex < rooms.Count
+            && rooms[currentRoomIndex] != null
+            && rooms[currentRoomIndex].waypoints != null
+            && currentWaypointIndex < rooms[currentRoomIndex].waypoints.Count)
+        {
+            Transform wp = rooms[currentRoomIndex].waypoints[currentWaypointIndex];
+            if (wp != null)
+            {
+                Gizmos.color = Color.green;
+                Gizmos.DrawLine(transform.position, wp.position);
+                Gizmos.DrawSphere(wp.position, 0.2f);
+            }
+        }
     }
+#endif
+}
+
+// ============================================================
+// RoomWaypoints — 방별 웨이포인트 데이터 클래스
+// Inspector에서 방 이름과 웨이포인트 목록을 직접 설정
+// ============================================================
+[System.Serializable]
+public class RoomWaypoints
+{
+    [Tooltip("방 이름 (에디터 식별용)")]
+    public string roomName;
+    [Tooltip("이 방의 웨이포인트 Transform 목록")]
+    public List<Transform> waypoints = new List<Transform>();
 }

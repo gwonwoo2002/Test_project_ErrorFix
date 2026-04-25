@@ -21,7 +21,7 @@ public class MonsterAttack : MonoBehaviour
         if (_cooldownTimer > 0f) return;
 
         MonsterAI ai = GetComponent<MonsterAI>();
-        if (ai == null || ai.CurrentState != MonsterAI.State.Chasing) return;
+        if (ai == null || ai.CurrentState != MonsterAI.State.Chase) return;
 
         PlayerStats.Instance?.TakeHit();
         _cooldownTimer = attackCooldown;

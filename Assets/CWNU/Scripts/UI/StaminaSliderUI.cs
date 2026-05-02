@@ -2,17 +2,17 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Stamina 가로 바 UI — 하단 중앙 배치
+/// Stamina 가로 바 UI — BatteryBarRoot와 동일한 RectTransform 너비 방식.
 ///
 /// [Scene 설정]
-/// Canvas 하위:
+/// HUD Canvas 하위:
 ///   StaminaBarRoot (Empty) ← 이 스크립트 부착
-///     ├── StaminaBg   (Image) 흰색 → Color 진회색  Width:300 Height:16
-///     └── StaminaFill (Image) 노란색, Filled / Horizontal / Left
-///         Width:300 Height:16  (StaminaBg와 동일 위치)
+///     ├── StaminaBg   (Image) 진회색  Width:200 Height:14
+///     └── StaminaFill (Image) 노란색
+///         Width:200 Height:14  Pivot:(0, 0.5) → 오른쪽에서 왼쪽으로 줄어듦
 ///
-/// StaminaBarRoot Anchor: Bottom Center
-/// Pos Y: 40 (화면 하단에서 40px 위)
+/// [Inspector]
+///   staminaFill : StaminaFill Image
 /// </summary>
 public class StaminaSliderUI : MonoBehaviour
 {
@@ -20,10 +20,12 @@ public class StaminaSliderUI : MonoBehaviour
     public Image staminaFill;
 
     [Header("Colors")]
-    public Color fullColor  = new Color(1f, 0.92f, 0.1f, 1f);   // 노랑
-    public Color lowColor   = new Color(1f, 0.35f, 0.0f, 1f);   // 주황 (25% 이하)
+    public Color fullColor = new Color(1f, 0.92f, 0.1f, 1f);   // 노랑
+    public Color lowColor  = new Color(1f, 0.35f, 0.0f, 1f);   // 주황 (25% 이하)
 
     private PlayerStats _stats;
+    private RectTransform _fillRect;
+    private float _fullWidth;
 
     void Start()
     {
@@ -31,22 +33,21 @@ public class StaminaSliderUI : MonoBehaviour
 
         if (staminaFill != null)
         {
-            staminaFill.type          = Image.Type.Filled;
-            staminaFill.fillMethod    = Image.FillMethod.Radial180;
-            staminaFill.fillOrigin    = 2; // Top
-            staminaFill.fillClockwise = false;
+            _fillRect       = staminaFill.GetComponent<RectTransform>();
+            _fillRect.pivot = new Vector2(0f, 0.5f);
+            _fullWidth      = _fillRect.sizeDelta.x;
         }
     }
 
     void Update()
     {
         if (_stats == null) { _stats = PlayerStats.Instance; return; }
-        if (staminaFill == null) return;
+        if (_fillRect == null) return;
 
         float ratio = Mathf.Clamp01(_stats.currentStamina / _stats.maxStamina);
-        staminaFill.fillAmount = ratio;
 
-        // 25% 이하 → 주황 깜빡임
+        _fillRect.sizeDelta = new Vector2(_fullWidth * ratio, _fillRect.sizeDelta.y);
+
         if (ratio < 0.25f)
         {
             float blink = Mathf.Abs(Mathf.Sin(Time.time * 5f));

@@ -58,8 +58,6 @@ public class InventoryHUDUI : MonoBehaviour
                 slot.iconImage.color  = hasIcon ? Color.white : emptyColor;
             }
 
-            if (slot.itemNameText != null)
-                slot.itemNameText.text = item != null ? item.itemName : "";
         }
     }
 }

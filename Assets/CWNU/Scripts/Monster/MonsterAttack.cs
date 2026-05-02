@@ -4,10 +4,16 @@ using UnityEngine;
 // Player 오브젝트에 Tag: "Player" 설정 필요.
 public class MonsterAttack : MonoBehaviour
 {
-    public float damage     = 50f;  // 1회 데미지 (기본 100HP → 2회 사망)
-    public float attackCooldown = 1.5f; // 같은 플레이어에 재공격 대기 시간
+    public float damage = 50f;
+    public float attackCooldown = 1.5f;
 
     private float _cooldownTimer;
+    private MonsterAI _ai;
+
+    void Awake()
+    {
+        _ai = GetComponent<MonsterAI>();
+    }
 
     void Update()
     {
@@ -19,11 +25,10 @@ public class MonsterAttack : MonoBehaviour
     {
         if (!other.CompareTag("Player")) return;
         if (_cooldownTimer > 0f) return;
-
-        MonsterAI ai = GetComponent<MonsterAI>();
-        if (ai == null || ai.CurrentState != MonsterAI.State.Chase) return;
+        if (_ai == null || _ai.CurrentState != MonsterAI.State.Attack) return;
 
         PlayerStats.Instance?.TakeHit();
+        other.GetComponent<PlayerController>()?.GetStunned(1f);
         _cooldownTimer = attackCooldown;
     }
 }

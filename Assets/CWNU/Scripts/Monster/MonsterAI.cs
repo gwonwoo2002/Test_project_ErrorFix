@@ -89,6 +89,8 @@ public class MonsterAI : MonoBehaviour
     public float stareRotateSpeed = 3f;
     [Tooltip("추적 제한 시간 (초). 이 시간 동안 못 잡으면 Standby 진입")]
     public float chaseDuration = 15f;
+    [Tooltip("Chase 중 플레이어 시야 이탈 후 포기까지 대기 시간 (초)")]
+    public float losePlayerTime = 3f;
     [Tooltip("Standby 상태에서 시야 재확인 대기 시간 (초)")]
     public float standbyDuration = 4f;
 
@@ -113,9 +115,10 @@ public class MonsterAI : MonoBehaviour
     private NavMeshAgent agent;
     private Transform player;
 
-    private float stateTimer;   // 현재 상태 경과 시간
-    private float aliveTimer;   // 리젠 후 생존 시간 (Respawning·Attack 상태에서는 증가 안 함)
-    private bool isRunning;     // 걷기/뛰기 전환 플래그 (RespawnRoutine에서만 false로 초기화)
+    private float stateTimer;        // 현재 상태 경과 시간
+    private float aliveTimer;        // 리젠 후 생존 시간 (Respawning·Attack 상태에서는 증가 안 함)
+    private bool  isRunning;         // 걷기/뛰기 전환 플래그 (RespawnRoutine에서만 false로 초기화)
+    private float loseSightTimer;    // Chase 중 시야 이탈 누적 시간
 
     // 순찰 인덱스
     private int currentRoomIndex = 0;
@@ -177,7 +180,7 @@ public class MonsterAI : MonoBehaviour
             case State.Stare:      UpdateStare();                break;
             case State.Chase:      UpdateChase();                break;
             case State.Standby:    UpdateStandby();              break;
-            case State.Attack:     /* AnimationEvent로 처리 */   break;
+            case State.Attack:     UpdateAttack();               break;
         }
     }
 
@@ -267,8 +270,8 @@ public class MonsterAI : MonoBehaviour
     {
         currentState = State.Patrol;
         agent.isStopped = false;
+        agent.updateRotation = false;
 
-        // isRunning 값을 그대로 읽어 속도와 애니메이션 반영
         agent.speed = isRunning ? runSpeed : walkSpeed;
         SetAnimMove(!isRunning, isRunning);
         SetAnimBool(stareBoolName, false);
@@ -278,14 +281,14 @@ public class MonsterAI : MonoBehaviour
 
     void UpdatePatrol()
     {
-        // 플레이어 감지 시 Stare 진입
         if (CanSeePlayer())
         {
-            EnterStare();
+            EnterChase();
             return;
         }
 
-        // 웨이포인트 도착 판정
+        RotateTowardVelocity();
+
         if (!agent.pathPending && agent.remainingDistance < waypointReachDistance)
             AdvanceWaypoint();
     }
@@ -387,11 +390,13 @@ public class MonsterAI : MonoBehaviour
     // ============================================================
     void EnterChase()
     {
-        currentState = State.Chase;
-        stateTimer = 0f;
+        currentState  = State.Chase;
+        stateTimer    = 0f;
+        loseSightTimer = 0f;
 
         agent.isStopped = false;
-        agent.speed = runSpeed;     // 추적은 항상 달리기
+        agent.updateRotation = false;
+        agent.speed = runSpeed;
 
         SetAnimMove(false, true);
         SetAnimBool(stareBoolName, false);
@@ -401,10 +406,28 @@ public class MonsterAI : MonoBehaviour
     {
         stateTimer += Time.deltaTime;
 
-        if (player != null && agent.isOnNavMesh)
-            agent.SetDestination(player.position);
+        if (CanSeePlayer())
+        {
+            loseSightTimer = 0f;
+            if (player != null && agent.isOnNavMesh)
+            {
+                Vector3 dest = player.position;
+                dest.y = transform.position.y;
+                agent.SetDestination(dest);
+            }
+        }
+        else
+        {
+            loseSightTimer += Time.deltaTime;
+            if (loseSightTimer >= losePlayerTime)
+            {
+                EnterPatrol();
+                return;
+            }
+        }
 
-        // 추적 시간 만료 → Standby 진입
+        RotateTowardVelocity();
+
         if (stateTimer >= chaseDuration)
             EnterStandby();
     }
@@ -455,14 +478,20 @@ public class MonsterAI : MonoBehaviour
         agent.ResetPath();
         agent.isStopped = true;
         currentState = State.Attack;
+        stateTimer = 0f;
 
         SetAnimMove(false, false);
         SetAnimBool(stareBoolName, false);
         TriggerAnim(attackTriggerName);
+    }
 
-        // 플레이어 데미지 및 경직 처리
-        PlayerStats.Instance?.TakeHit();
-        player?.GetComponent<PlayerController>()?.GetStunned(1f);
+
+    // AnimationEvent 미설정 대비 타임아웃 (3초 후 자동으로 Stare 복귀)
+    void UpdateAttack()
+    {
+        stateTimer += Time.deltaTime;
+        if (stateTimer >= 3f)
+            EnterStare();
     }
 
     void OnTriggerEnter(Collider other)
@@ -513,8 +542,9 @@ public class MonsterAI : MonoBehaviour
         // 거리 체크
         if (dist > viewRange) return false;
 
-        // 시야각 체크
-        if (Vector3.Angle(transform.forward, toPlayer) > viewAngle * 0.5f) return false;
+        // 시야각 체크 (수평 방향만)
+        Vector3 toPlayerFlat = new Vector3(toPlayer.x, 0f, toPlayer.z);
+        if (Vector3.Angle(transform.forward, toPlayerFlat) > viewAngle * 0.5f) return false;
 
         // 장애물 레이캐스트 체크
         if (Physics.Raycast(eyePos, toPlayer.normalized, dist, obstacleMask)) return false;
@@ -526,6 +556,15 @@ public class MonsterAI : MonoBehaviour
     // 애니메이션 헬퍼 메서드
     // animator가 null이거나 파라미터 이름이 비어있으면 에러 없이 무시
     // ============================================================
+
+    // NavMeshAgent velocity 기반 수평 회전 (Y축만, 수직 기울임 방지)
+    void RotateTowardVelocity()
+    {
+        Vector3 vel = agent.velocity;
+        vel.y = 0f;
+        if (vel.sqrMagnitude > 0.01f)
+            transform.rotation = Quaternion.LookRotation(vel);
+    }
 
     // IsWalking, IsRunning Bool을 동시에 설정
     void SetAnimMove(bool walking, bool running)

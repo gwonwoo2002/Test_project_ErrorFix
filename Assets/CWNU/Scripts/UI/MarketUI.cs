@@ -172,7 +172,9 @@ public class MarketUI : MonoBehaviour
     void RefreshMoneyText()
     {
         if (moneyText == null || PlayerStats.Instance == null) return;
-        moneyText.text = $"Money   ${PlayerStats.Instance.currentMoney:N0}";
+        int current = (int)PlayerStats.Instance.currentMoney;
+        int goal    = (int)PlayerStats.Instance.goalMoney;
+        moneyText.text = $"${current} / ${goal}";
     }
 
     void RefreshSummary()

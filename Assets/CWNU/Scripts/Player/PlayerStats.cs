@@ -20,6 +20,10 @@ public class PlayerStats : MonoBehaviour
     public float goalMoney    = 1000f;
     public float currentMoney = 0f;
 
+    [Header("무적 시간")]
+    public float invincibleDuration = 3f;
+    private float _invincibleTimer = 0f;
+
     private float _staminaRecoveryTimer = 0f;
 
     // ── 이벤트 ─────────────────────────────────────────────────────────────
@@ -44,10 +48,19 @@ public class PlayerStats : MonoBehaviour
         currentStamina  = maxStamina;
     }
 
+    void Update()
+    {
+        if (_invincibleTimer > 0f)
+            _invincibleTimer -= Time.deltaTime;
+    }
+
     // ─────────────────────────────────────────────────────────────────────
     public void TakeHit()
     {
-        currentSegments = Mathf.Max(currentSegments - 1, 0);
+        if (_invincibleTimer > 0f) return;
+
+        currentSegments  = Mathf.Max(currentSegments - 1, 0);
+        _invincibleTimer = invincibleDuration;
         SoundManager.Instance?.PlaySFX(SoundManager.SFXType.PlayerHit);
         Debug.Log($"[PlayerStats] HP: {currentSegments}/{maxSegments}");
         if (currentSegments <= 0) Die();

@@ -1646,7 +1646,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 567143fe0dfacae42a23087bacdc9bd5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ItemPickup
-  itemData: {fileID: 11400000, guid: 16c780d6659457f41a48c0155fbc14c7, type: 2}
+  itemData: {fileID: 0}
 --- !u!1001 &54535796
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2704,12 +2704,7 @@ Animator:
   m_LinearVelocityBlending: 0
   m_StabilizeFeet: 0
   m_AnimatePhysics: 0
-  m_WarningMessage: "\nBinding warning: Some generic clip(s) animate transforms that
-    are already bound by a Humanoid avatar. These transforms can only be changed
-    by Humanoid clips.\n\tTransform 'Hips'\n\tTransform 'LeftArm'\n\tTransform 'Head'\n\tTransform
-    'LeftForeArm'\n\tTransform 'LeftHand'\n\tTransform 'RightShoulder'\n\tTransform
-    'LeftLeg'\n\tTransform 'RightForeArm'\n\tTransform 'Spine01'\n\tTransform 'Spine'\n\tand
-    more ...\n\tFrom animation clip 'Armature|Armature|Armature|Armature|running|baselayer'"
+  m_WarningMessage: 
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
@@ -13702,7 +13697,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 567143fe0dfacae42a23087bacdc9bd5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ItemPickup
-  itemData: {fileID: 11400000, guid: ee24e68ae793a6143aea2a75822e37cb, type: 2}
+  itemData: {fileID: 0}
 --- !u!4 &678166514 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4148868881873991489, guid: 04c2c9671955c06419ff822a8709113d, type: 3}
@@ -23185,7 +23180,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 567143fe0dfacae42a23087bacdc9bd5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ItemPickup
-  itemData: {fileID: 11400000, guid: ee24e68ae793a6143aea2a75822e37cb, type: 2}
+  itemData: {fileID: 0}
 --- !u!4 &1067984500 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4148868881873991489, guid: 04c2c9671955c06419ff822a8709113d, type: 3}
@@ -37699,7 +37694,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 567143fe0dfacae42a23087bacdc9bd5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ItemPickup
-  itemData: {fileID: 11400000, guid: fcd28bcd6e098d742a38fb23646af1d8, type: 2}
+  itemData: {fileID: 0}
 --- !u!114 &1729960912 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7069794575693288284, guid: 5f9871c0b6e10e94f89211c193b997ca, type: 3}
@@ -39432,7 +39427,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 567143fe0dfacae42a23087bacdc9bd5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ItemPickup
-  itemData: {fileID: 11400000, guid: 8818f770f43586542b830424a6911b60, type: 2}
+  itemData: {fileID: 0}
 --- !u!1 &1807049544
 GameObject:
   m_ObjectHideFlags: 0

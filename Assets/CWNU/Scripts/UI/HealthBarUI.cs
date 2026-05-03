@@ -9,6 +9,6 @@ public class HealthBarUI : MonoBehaviour
     void Update()
     {
         if (PlayerStats.Instance == null || hpText == null) return;
-        hpText.text = $"{(int)PlayerStats.Instance.currentHP} / {(int)PlayerStats.Instance.maxHP}";
+        hpText.text = $"{PlayerStats.Instance.currentSegments} / {PlayerStats.Instance.maxSegments}";
     }
 }

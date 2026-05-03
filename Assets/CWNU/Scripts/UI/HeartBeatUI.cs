@@ -90,7 +90,7 @@ public class HeartBeatUI : MonoBehaviour
     void Update()
     {
         float hpRatio = (PlayerStats.Instance != null)
-            ? PlayerStats.Instance.currentHP / PlayerStats.Instance.maxHP
+            ? (float)PlayerStats.Instance.currentSegments / (float)PlayerStats.Instance.maxSegments
             : 1f;
 
         float speed = Mathf.Lerp(minScrollSpeed, maxScrollSpeed, hpRatio);
